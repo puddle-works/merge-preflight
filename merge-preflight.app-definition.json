@@ -1,0 +1,13 @@
+{
+  "apiVersion": "puddleworks.dev/app-definition/v1",
+  "kind": "AppDefinition",
+  "extension": "@puddleworks/merge-preflight",
+  "workflow": "@puddleworks/merge-preflight",
+  "settings": [
+    {
+      "name": "checkoutsRoot",
+      "description": "The folder whose subfolders are the checkouts a bare name points at, such as ~/dev",
+      "sensitive": false
+    }
+  ]
+}

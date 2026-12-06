@@ -1,0 +1,15 @@
+manifestVersion: 1
+name: "@puddleworks/merge-preflight"
+version: "2026.12.06.1"
+description: "For a local checkout and a branch, report, without changing either branch, its merge base with a target branch, commits ahead and behind, files changed on both sides, whether a merge would conflict and in which files, and whether its pull request is based on the target."
+repository: "https://github.com/puddle-works/merge-preflight"
+license: MIT
+visibility: private
+additionalFiles:
+  - README.md
+  - LICENSE
+  - merge-preflight.app-definition.json
+models:
+  - merge_preflight.ts
+workflows:
+  - workflow-merge-preflight.yaml

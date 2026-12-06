@@ -1,0 +1,76 @@
+{
+  "apiVersion": "puddleworks.dev/app-spec/v1",
+  "kind": "AppSpec",
+  "name": "merge-preflight",
+  "title": "Branch merge preflight",
+  "specification": {
+    "purpose": "For a local checkout and a branch, report, without changing either branch, its merge base with a target branch, commits ahead and behind, files changed on both sides, whether a merge would conflict and in which files, and whether its pull request is based on the target.",
+    "inputs": [
+      {
+        "name": "branch",
+        "type": "string",
+        "description": "The branch to check, such as draft/verified-install",
+        "required": true
+      },
+      {
+        "name": "checkout",
+        "type": "string",
+        "description": "The checkout: a folder name under the checkouts root (verified-install), or a path to one",
+        "required": true
+      },
+      {
+        "name": "target",
+        "type": "string",
+        "description": "The branch it would merge into",
+        "required": false,
+        "default": "main"
+      }
+    ],
+    "output": "One answer for the branch: its merge base with the target, commits ahead and behind, files changed on both sides, whether a merge would conflict and which files, and its pull request: based on the target, stacked on another branch (named), none, or the check unavailable. No answer at all when the branch exists neither locally nor on the remote.",
+    "outOfScope": [
+      "Merging, rebasing, retargeting a PR or pushing",
+      "Checks on ADR numbering or content",
+      "CI status (#108)"
+    ],
+    "settings": [
+      {
+        "name": "checkoutsRoot",
+        "description": "The folder whose subfolders are the checkouts a bare name points at, such as ~/dev",
+        "sensitive": false
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "can draft/verified-install merge in verified-install",
+          "answer": "For draft/verified-install into main in ~/dev/verified-install: the merge base, commits ahead and behind, files changed on both sides, any conflicting files, and whether its PR is stacked."
+        },
+        {
+          "phrase": "can docs/owner-builder-can-start merge in builder-workbench",
+          "answer": "The same for docs/owner-builder-can-start into main in ~/dev/builder-workbench."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "branch",
+          "shape": "repo"
+        },
+        {
+          "name": "checkout",
+          "shape": "word"
+        }
+      ],
+      "whenEmpty": "No such branch."
+    },
+    "recordedBy": "Mark Ellens",
+    "recordedAt": "2026-12-04T16:57:19.345Z"
+  },
+  "delivery": {
+    "method": "packaged_script"
+  },
+  "source": {
+    "url": "http://127.0.0.1:3002/requests/9708c3a0-9961-43c7-9e81-c0ff1532d064",
+    "version": 3,
+    "specHash": "c84667b7a839b99cefd069917427005edf17d1b93ce1b06e6cb2d8adcc1d9ec1"
+  }
+}

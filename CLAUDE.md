@@ -77,3 +77,73 @@ It holds one puddle: one extension with one bounded purpose.
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
 [ui]: https://github.com/puddle-works/puddleworks-capture/blob/main/docs/adr/ADR-006-preact-on-the-server.md
+
+<!-- BEGIN puddleworks-factory app section -->
+# merge-preflight
+
+Branch merge preflight. Built by puddleworks-factory from the app spec `merge-preflight`;
+the specification below was agreed before it was handed over.
+
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/9708c3a0-9961-43c7-9e81-c0ff1532d064), version 3, hash `c84667b7a839b99cefd069917427005edf17d1b93ce1b06e6cb2d8adcc1d9ec1`.
+
+## Bounded purpose
+
+For a local checkout and a branch, report, without changing either branch, its merge base with a target branch, commits ahead and behind, files changed on both sides, whether a merge would conflict and in which files, and whether its pull request is based on the target.
+
+## Inputs (the run form)
+
+- `branch` (string, required) — The branch to check, such as draft/verified-install
+- `checkout` (string, required) — The checkout: a folder name under the checkouts root (verified-install), or a path to one
+- `target` (string, `"main"`) — The branch it would merge into
+
+## Settings (set once per model instance)
+
+- `checkoutsRoot` — The folder whose subfolders are the checkouts a bare name points at, such as ~/dev
+
+## Output
+
+One answer for the branch: its merge base with the target, commits ahead and behind, files changed on both sides, whether a merge would conflict and which files, and its pull request: based on the target, stacked on another branch (named), none, or the check unavailable. No answer at all when the branch exists neither locally nor on the remote.
+
+## Out of scope
+
+- Merging, rebasing, retargeting a PR or pushing
+- Checks on ADR numbering or content
+- CI status (#108)
+
+Anything on this list, or anything beyond the purpose above, needs a new
+spec. Do not add it here, and do not add permissions or secrets the
+settings above do not name.
+
+## Finishing the draft
+
+1. Replace the `run` stub in `extensions/models/merge_preflight.ts` with the
+   real behaviour. Keep the argument names: the workflow and the run form
+   depend on them.
+2. Give `ResultSchema.items` the shape of the output above, and add tests for
+   the behaviour to `extensions/models/merge_preflight_test.ts`. Leave the
+   generated tests as they are: they stub `run`, so they keep passing. Tests
+   of the behaviour call `run` directly with working settings.
+3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
+   same flags to the "Test it" command in `README.md` and to the test commands
+   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
+   `test` target.
+4. `deno check` and `deno test` must pass before review.
+
+A web UI is Preact rendered on the server, written with `h()` in `.ts`,
+because the swamp registry rejects `.tsx`. The Factory's viewer works this
+way.
+
+## Recipe
+
+These phrases were agreed for this app:
+
+- "can draft/verified-install merge in verified-install": For draft/verified-install into main in ~/dev/verified-install: the merge base, commits ahead and behind, files changed on both sides, any conflicting files, and whether its PR is stacked.
+- "can docs/owner-builder-can-start merge in builder-workbench": The same for docs/owner-builder-can-start into main in ~/dev/builder-workbench.
+
+No recipe was drafted, so they don't reach it yet. The recipe's piece "checkout" is a word, and the example phrases can't show which word it is, so the pattern has to be written by hand.
+
+If the app can answer them with one method after all, write
+`workflows/workflow-merge-preflight-recipe.yaml` by hand, list it in `manifest.yaml` and
+label the manifest `puddlerouter-recipe`. Readiness then checks it.
+
+<!-- END puddleworks-factory app section -->
