@@ -146,8 +146,17 @@ const GIT_ENV: Record<string, string> = {
   GCM_INTERACTIVE: "never",
 };
 
-function gitEnv(): Record<string, string> {
-  return Deno.env.get("GIT_SSH_COMMAND")
+/**
+ * The fetch's environment: ssh in batch mode, so it fails rather than asks,
+ * unless the user has already said how git runs ssh (GIT_SSH_COMMAND, GIT_SSH
+ * or core.sshCommand), which GIT_SSH_COMMAND would otherwise override.
+ */
+async function fetchEnv(dir: string): Promise<Record<string, string>> {
+  if (Deno.env.get("GIT_SSH_COMMAND") || Deno.env.get("GIT_SSH")) {
+    return GIT_ENV;
+  }
+  const configured = await git(dir, ["config", "--get", "core.sshCommand"]);
+  return configured.code === 0 && configured.stdout.trim()
     ? GIT_ENV
     : { ...GIT_ENV, GIT_SSH_COMMAND: "ssh -o BatchMode=yes" };
 }
@@ -170,8 +179,9 @@ function git(
   dir: string,
   args: string[],
   timeoutMs = GIT_TIMEOUT_MS,
+  env: Record<string, string> = GIT_ENV,
 ): Promise<Exec> {
-  return exec("git", ["-C", dir, ...args], dir, gitEnv(), timeoutMs);
+  return exec("git", ["-C", dir, ...args], dir, env, timeoutMs);
 }
 
 async function gitOk(dir: string, args: string[]): Promise<string> {
@@ -251,17 +261,22 @@ type Fetch =
 
 /** Fetches one branch into its remote-tracking ref, and only that ref. */
 async function fetchBranch(dir: string, name: string): Promise<Fetch> {
-  const r = await git(dir, [
-    "fetch",
-    "--quiet",
-    "--no-tags",
-    "--no-write-fetch-head",
-    "--no-auto-gc",
-    "--no-auto-maintenance",
-    "--no-recurse-submodules",
-    "origin",
-    `+refs/heads/${name}:refs/remotes/origin/${name}`,
-  ], FETCH_TIMEOUT_MS);
+  const r = await git(
+    dir,
+    [
+      "fetch",
+      "--quiet",
+      "--no-tags",
+      "--no-write-fetch-head",
+      "--no-auto-gc",
+      "--no-auto-maintenance",
+      "--no-recurse-submodules",
+      "origin",
+      `+refs/heads/${name}:refs/remotes/origin/${name}`,
+    ],
+    FETCH_TIMEOUT_MS,
+    await fetchEnv(dir),
+  );
   if (r.code === 0) return { kind: "found" };
   if (r.stderr.includes("couldn't find remote ref")) return { kind: "missing" };
   return { kind: "failed", reason: firstLine(r.stderr) };
@@ -294,7 +309,7 @@ async function pickRef(
     case "no-origin":
       return (await refSha(dir, local)) ? local : null;
     case "failed": {
-      const why = `Could not fetch ${name} from origin: ${fetched.reason}`;
+      const why = `Could not reach origin: ${fetched.reason}`;
       if (await refSha(dir, remote)) {
         notes.push(`${why}; this answer uses origin/${name} as last fetched.`);
         return remote;
@@ -567,6 +582,7 @@ export const behaviour = { run };
 
 interface MethodContext {
   globalArgs: GlobalArgs;
+  logger: { info: (msg: string, props: Record<string, unknown>) => void };
   writeResource: (
     specName: string,
     name: string,
@@ -594,7 +610,15 @@ export const model = {
         "For a local checkout and a branch, report, without changing either branch, its merge base with a target branch, commits ahead and behind, files changed on both sides, whether a merge would conflict and in which files, and whether its pull request is based on the target.",
       arguments: RunArgsSchema,
       execute: async (args: RunArgs, context: MethodContext) => {
+        context.logger.info("Preflight {branch} into {target} in {checkout}", {
+          branch: args.branch,
+          target: args.target,
+          checkout: args.checkout,
+        });
         const items = await behaviour.run(args, context.globalArgs);
+        context.logger.info("Answered with {count} item(s)", {
+          count: items.length,
+        });
         const result: Result = { args, items, ranAt: new Date().toISOString() };
         const handle = await context.writeResource("result", "result", result);
         return { dataHandles: [handle] };

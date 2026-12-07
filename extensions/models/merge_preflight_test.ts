@@ -87,13 +87,22 @@ Deno.test("run writes one result resource with the arguments it ran with", async
   using runStub = stub(behaviour, "run", () => Promise.resolve([]));
   const args = RunArgsSchema.parse(REQUIRED);
   const writes: Array<{ specName: string; data: Record<string, unknown> }> = [];
+  const logs: Array<{ msg: string; props: Record<string, unknown> }> = [];
   const out = await model.methods.run.execute(args, {
     globalArgs: SETTINGS,
+    logger: { info: (msg, props) => logs.push({ msg, props }) },
     writeResource: (specName, name, data) => {
       writes.push({ specName, data });
       return Promise.resolve({ name });
     },
   });
+  assertEquals(logs, [
+    {
+      msg: "Preflight {branch} into {target} in {checkout}",
+      props: { branch: "example", target: "main", checkout: "example" },
+    },
+    { msg: "Answered with {count} item(s)", props: { count: 0 } },
+  ]);
   assertEquals(out.dataHandles.length, 1);
   assertSpyCallArgs(runStub, 0, [args, SETTINGS]);
   assertEquals(writes.length, 1);
@@ -422,13 +431,43 @@ Deno.test("a failed fetch answers from the last-fetched ref, or refuses; never '
   assertEquals(item.branchRef, "refs/remotes/origin/feat");
   assertEquals(item.ahead, 2);
   assert(
-    item.notes.some((n) => n.startsWith("Could not fetch feat from origin")),
+    item.notes.some((n) => n.startsWith("Could not reach origin: ")),
   );
   await assertRejects(
     () =>
       run({ branch: "never", checkout: "work", target: "main" }, f.settings),
     Error,
-    "Could not fetch never from origin",
+    "Could not reach origin: ",
+  );
+});
+
+Deno.test("a configured core.sshCommand is used for the fetch, not overridden", async () => {
+  const f = await fixture();
+  await featAndMain(f);
+  await sh(f.work, ["fetch", "-q", "origin"]);
+  const marker = `${f.root}/ssh-was-called`;
+  const fakeSsh = `${f.root}/fake-ssh`;
+  await Deno.writeTextFile(fakeSsh, `#!/bin/sh\ntouch "${marker}"\nexit 1\n`);
+  await Deno.chmod(fakeSsh, 0o755);
+  await sh(f.work, ["config", "core.sshCommand", fakeSsh]);
+  await sh(f.work, [
+    "remote",
+    "set-url",
+    "origin",
+    "ssh://git@example.invalid/o/r.git",
+  ]);
+  const saved = Deno.env.get("GIT_SSH_COMMAND");
+  Deno.env.delete("GIT_SSH_COMMAND");
+  try {
+    using _gh = ghReplies(NO_PR);
+    const item = await one(f, "feat");
+    assertEquals(item.branchRef, "refs/remotes/origin/feat");
+  } finally {
+    if (saved !== undefined) Deno.env.set("GIT_SSH_COMMAND", saved);
+  }
+  assert(
+    await Deno.stat(marker).then(() => true, () => false),
+    "the fetch did not use core.sshCommand",
   );
 });
 
