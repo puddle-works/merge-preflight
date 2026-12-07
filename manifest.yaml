@@ -5,6 +5,9 @@ description: "For a local checkout and a branch, report, without changing either
 repository: "https://github.com/puddle-works/merge-preflight"
 license: MIT
 visibility: private
+labels:
+  - puddlerouter-recipe
+  - effects-read
 additionalFiles:
   - README.md
   - LICENSE
@@ -13,3 +16,4 @@ models:
   - merge_preflight.ts
 workflows:
   - workflow-merge-preflight.yaml
+  - workflow-merge-preflight-recipe.yaml

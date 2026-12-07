@@ -1,0 +1,33 @@
+id: 00791e71-b059-4c34-a80e-f740208f6a8e
+name: "@puddleworks/merge-preflight-recipe"
+description: "Preflight a branch's merge into main without calling a model."
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "3m"
+  puddlerouterRecipe: '{"id":"merge-preflight","extension":"@puddleworks/merge-preflight","pattern":"^can ([\\w.-]+/[\\w.-]+) merge in ([\\w.-]{1,64})(?: ?[?.!]+)?$","dataName":"result","inputs":{"branch":{"capture":1,"as":"repo"},"checkout":{"capture":2,"as":"word"}},"each":{"path":"items","line":"{text}"},"template":"{lines}","empty":"No such branch.","source":{"url":"http://127.0.0.1:3002/requests/9708c3a0-9961-43c7-9e81-c0ff1532d064","version":3}}'
+
+inputs:
+  type: object
+  properties:
+    branch:
+      type: string
+      description: "The branch to check, such as draft/verified-install"
+    checkout:
+      type: string
+      description: "The checkout: a folder name under the checkouts root (verified-install)"
+  required:
+    - branch
+    - checkout
+
+jobs:
+  - name: main
+    steps:
+      - name: run
+        task:
+          type: model_method
+          modelIdOrName: merge-preflight-model
+          methodName: run
+          inputs:
+            branch: ${{ inputs.branch }}
+            checkout: ${{ inputs.checkout }}
