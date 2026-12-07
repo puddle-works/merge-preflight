@@ -471,6 +471,99 @@ Deno.test("a configured core.sshCommand is used for the fetch, not overridden", 
   );
 });
 
+/**
+ * Runs `fn` with the environment variables set as given (`undefined` unsets
+ * one), and puts back what was there before, whatever happens.
+ */
+async function withEnv<T>(
+  vars: Record<string, string | undefined>,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const saved = Object.fromEntries(
+    Object.keys(vars).map((k) => [k, Deno.env.get(k)]),
+  );
+  const apply = (from: Record<string, string | undefined>) => {
+    for (const [k, v] of Object.entries(from)) {
+      if (v === undefined) Deno.env.delete(k);
+      else Deno.env.set(k, v);
+    }
+  };
+  apply(vars);
+  try {
+    return await fn();
+  } finally {
+    apply(saved);
+  }
+}
+
+/**
+ * A checkout whose origin is an ssh address that can't be reached, so the
+ * fetch has to run ssh, and fails. Its remote-tracking refs are already
+ * fetched, so `run` still answers from them.
+ */
+async function sshOrigin(): Promise<Fixture> {
+  const f = await fixture();
+  await featAndMain(f);
+  await sh(f.work, ["fetch", "-q", "origin"]);
+  await sh(f.work, [
+    "remote",
+    "set-url",
+    "origin",
+    "ssh://git@example.invalid/o/r.git",
+  ]);
+  return f;
+}
+
+/** Writes an executable shell script and returns its path. */
+async function script(path: string, body: string): Promise<string> {
+  await Deno.writeTextFile(path, `#!/bin/sh\n${body}\nexit 1\n`);
+  await Deno.chmod(path, 0o755);
+  return path;
+}
+
+const exists = (path: string) => Deno.stat(path).then(() => true, () => false);
+
+for (const name of ["GIT_SSH_COMMAND", "GIT_SSH"]) {
+  Deno.test(`${name} from the environment is used for the fetch, not overridden`, async () => {
+    const f = await sshOrigin();
+    const marker = `${f.root}/ssh-was-called`;
+    const fakeSsh = await script(`${f.root}/fake-ssh`, `touch "${marker}"`);
+    const other = name === "GIT_SSH" ? "GIT_SSH_COMMAND" : "GIT_SSH";
+    await withEnv({ [name]: fakeSsh, [other]: undefined }, async () => {
+      using _gh = ghReplies(NO_PR);
+      const item = await one(f, "feat");
+      assertEquals(item.branchRef, "refs/remotes/origin/feat");
+    });
+    assert(await exists(marker), `the fetch did not use ${name}`);
+  });
+}
+
+Deno.test("with no ssh command set, the fetch runs ssh in batch mode", async () => {
+  const f = await sshOrigin();
+  const bin = `${f.root}/bin`;
+  await Deno.mkdir(bin);
+  const argsFile = `${f.root}/ssh-args`;
+  await script(`${bin}/ssh`, `printf '%s\\n' "$@" > "${argsFile}"`);
+  await withEnv(
+    {
+      GIT_SSH_COMMAND: undefined,
+      GIT_SSH: undefined,
+      PATH: `${bin}:${Deno.env.get("PATH")}`,
+    },
+    async () => {
+      using _gh = ghReplies(NO_PR);
+      const item = await one(f, "feat");
+      assertEquals(item.branchRef, "refs/remotes/origin/feat");
+    },
+  );
+  assert(await exists(argsFile), "the fetch did not run ssh");
+  const args = (await Deno.readTextFile(argsFile)).split("\n");
+  assert(
+    args.some((a, i) => a === "-o" && args[i + 1] === "BatchMode=yes"),
+    `ssh ran without -o BatchMode=yes: ${args.join(" ")}`,
+  );
+});
+
 Deno.test("a local branch that differs from origin's is noted", async () => {
   const f = await fixture();
   await featAndMain(f);
