@@ -1,0 +1,45 @@
+id: e86a5e7a-85f2-4645-92f5-0d881f70eb39
+name: "@puddleworks/merge-preflight"
+description: "For a local checkout and a branch, report, without changing either branch, its merge base with a target branch, commits ahead and behind, files changed on both sides, whether a merge would conflict and in which files, and whether its pull request is based on the target."
+version: 1
+tags:
+  puddle: "true"
+  maxReruns: "5"
+  maxWallClock: "30m"
+
+inputs:
+  type: object
+  properties:
+    branch:
+      type: string
+      description: "The branch to check, such as draft/verified-install"
+    checkout:
+      type: string
+      description: "The checkout: a folder name under the checkouts root (verified-install), or a path to one"
+    target:
+      type: string
+      description: "The branch it would merge into"
+      default: "main"
+  required:
+    - branch
+    - checkout
+
+jobs:
+  - name: main
+    description: "Run merge-preflight once with the user's inputs."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "One answer for the branch: its merge base with the target, commits ahead and behind, files changed on both sides, whether a merge would conflict and which files, and its pull request: based on the target, stacked on another branch (named), none, or the check unavailable. No answer at all when the branch exists neither locally nor on the remote."
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: merge-preflight-model
+          methodName: run
+          inputs:
+            branch: ${{ inputs.branch }}
+            checkout: ${{ inputs.checkout }}
+            target: ${{ inputs.target }}

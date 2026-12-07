@@ -1,0 +1,105 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "9708c3a0-9961-43c7-9e81-c0ff1532d064",
+    "title": "Branch merge preflight",
+    "initialDescription": "Without changing anything, check stacked bases, drift, conflicts and ADR clashes before merging.\n\nDredge found this in 3 agent sessions (Amp) and suggests a behavior named @puddleworks/merge-preflight. Scores out of 10: swampability 8, fun 5.5, enterprisiness 6. All inspect branch relationships for merge hazards..\n\nAmp (4):\n- https://ampcode.com/threads/T-01a1bba4-1968-711b-b621-8b50efc0b816\n- https://ampcode.com/threads/T-01a22126-5787-7209-8df9-4424707d4738\n- https://ampcode.com/threads/T-01a2213f-653b-73e1-ba14-552ab9c9838e\n- https://ampcode.com/threads/T-01a2213f-653b-73e1-ba14-552ab9c9838e",
+    "currentProcess": "Done by hand in Amp sessions today. Commands seen:\n- gh pr edit --base main (implied retarget of #120, #127, #130)\n- comm -12 <(git diff --name-only $(git merge-base origin/main origin/puck/registry) origin/main | sort) <(git diff --name-only $(git merge-base origin/main origin/puck/registry) origin/puck/registry | sort)\n- git fetch -q origin; git merge-tree --write-tree --name-only origin/main origin/puck/registry; echo \"exit=$?\"\n- git rev-parse --short origin/puck/approved-merge-path 2>&1; git log --oneline -2 origin/puck/approved-merge-path 2>&1; git diff --stat origin/main origin/puck/approved-merge-path 2>&1 | tail -8\n- git fetch -q origin; git cat-file -e origin/main:registry.yaml 2>/dev/null && echo \"registry.yaml on main\" || echo \"no registry.yaml on main\"; git merge-base origin/main origin/puck/registry | cut -c1-7; git rev-list --count origin/puck/registry ^origin/main; git rev-list --count origin/main ^origi…",
+    "url": "http://127.0.0.1:3002/requests/9708c3a0-9961-43c7-9e81-c0ff1532d064"
+  },
+  "specification": {
+    "version": 3,
+    "problemStatement": "Before merging a branch, I check by hand whether it is based on the right branch, how far it has drifted from main, which files both sides changed, and whether it would conflict, with git merge-base, rev-list, comm on diff name lists and git merge-tree. Stacked PRs need their bases checked too.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/merge-preflight, that for a local checkout and a branch answers, without changing either branch, its merge base with the target (main by default), commits ahead and behind, files changed on both sides, whether a merge would conflict and in which files, and, when the branch has a pull request, whether the PR's base is the target. A recipe answers \"can draft/verified-install merge in verified-install\" without calling a model.",
+    "scope": {
+      "in": [
+        "A checkout named by its directory under ~/dev (or a path as a method input), a branch and a target branch (default main)",
+        "Fetching the two remote branches first, so the check uses GitHub's current heads; only remote-tracking refs change",
+        "Merge base, ahead and behind counts, files changed on both sides since the merge base",
+        "A conflict check with git merge-tree --write-tree, listing conflicting files",
+        "The branch's open PR, if any, and whether its base is the target; a PR based on another branch is reported as stacked"
+      ],
+      "out": [
+        "Merging, rebasing, retargeting a PR or pushing",
+        "Checks on ADR numbering or content",
+        "CI status (#108)"
+      ]
+    },
+    "constraints": [
+      "Changes no local branch, working tree or index; the only change is updating the two remote-tracking refs by fetch",
+      "Answered without calling any model"
+    ],
+    "assumptions": [
+      "Git 2.38 or later for merge-tree --write-tree",
+      "gh is signed in for the PR check; without it that part is reported as unavailable"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "Asked \"can draft/verified-install merge in verified-install\", it answers for ~/dev/verified-install the merge base, ahead and behind counts against main, files changed on both sides, and whether a merge would conflict"
+      },
+      {
+        "id": "AC2",
+        "text": "A merge that would conflict lists the conflicting files"
+      },
+      {
+        "id": "AC3",
+        "text": "A branch whose PR is based on a branch other than the target is reported as stacked, naming its base"
+      },
+      {
+        "id": "AC4",
+        "text": "A branch that does not exist locally or on the remote is answered \"No such branch.\""
+      },
+      {
+        "id": "AC5",
+        "text": "Local branch heads, the index and the working tree are the same before and after a run"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "can draft/verified-install merge in verified-install",
+          "answer": "For draft/verified-install into main in ~/dev/verified-install: the merge base, commits ahead and behind, files changed on both sides, any conflicting files, and whether its PR is stacked."
+        },
+        {
+          "phrase": "can docs/owner-builder-can-start merge in builder-workbench",
+          "answer": "The same for docs/owner-builder-can-start into main in ~/dev/builder-workbench."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "branch",
+          "shape": "repo"
+        },
+        {
+          "name": "checkout",
+          "shape": "word"
+        }
+      ],
+      "whenEmpty": "No such branch.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "read",
+      "changes": []
+    },
+    "changeSummary": "The second example named docs/start-building, which was merged and deleted on 2026-11-09 (builder-workbench PR #5), so it now names docs/owner-builder-can-start, a branch in the same checkout that still exists on GitHub and whose pull request (#9) was closed unmerged."
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "Mark Ellens",
+      "email": ""
+    },
+    "agreedAt": "2026-12-04T16:57:19.345Z",
+    "specHash": "c84667b7a839b99cefd069917427005edf17d1b93ce1b06e6cb2d8adcc1d9ec1"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "Mark Ellens",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-06T21:23:22.311Z"
+}
